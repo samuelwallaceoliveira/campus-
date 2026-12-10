@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function self(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function organizer() {
+      return signedIn() && request.auth.token.organizer == true;
+    }
+
+    match /users/{uid} {
+      allow read: if self(uid);
+      allow create: if self(uid)
+        && request.resource.data.keys().hasOnly([
+          'displayName', 'email', 'course', 'campus', 'requestedRole',
+          'emailVerified', 'notificationPreferences', 'createdAt'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.email is string
+        && request.resource.data.emailVerified == false
+        && request.resource.data.course is string
+        && request.resource.data.notificationPreferences is map;
+      allow update: if self(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName', 'course', 'campus', 'notificationPreferences'
+        ]);
+      allow delete: if false;
+
+      match /devices/{deviceId} {
+        allow read, create, update, delete: if self(uid);
+      }
+      match /notifications/{notificationId} {
+        allow read: if self(uid);
+        allow update: if self(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
+          && request.resource.data.isRead is bool;
+        allow create, delete: if false;
+      }
+      match /registrations/{eventId} {
+        allow read: if self(uid);
+        allow write: if false;
+      }
+    }
+
+    match /events/{eventId} {
+      allow read: if (resource.data.status == 'published') || organizer()
+        || (signedIn() && exists(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid)));
+      allow create, update: if organizer();
+      allow delete: if false;
+
+      match /registrations/{participantUid} {
+        allow read: if self(participantUid) || organizer();
+        // Somente Cloud Functions podem alterar inscrições e controlar a lotação.
+        allow create, update, delete: if false;
+      }
+      match /reminders/{reminderId} {
+        allow read, write: if false;
+      }
+    }
+  }
+}

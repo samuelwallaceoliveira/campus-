@@ -1,0 +1,12 @@
+{
+  "title": "Oficina de Introdução à Programação",
+  "description": "Uma atividade prática para conhecer lógica de programação e desenvolver seu primeiro algoritmo. Não é necessário ter experiência prévia.",
+  "category": "Oficina",
+  "location": "Laboratório de Informática — Bloco A",
+  "speaker": "Coordenação de Desenvolvimento de Sistemas",
+  "startsAt": "Firestore Timestamp futuro",
+  "capacity": 40,
+  "registeredCount": 0,
+  "status": "published",
+  "organizerUid": "UID_DO_ORGANIZADOR"
+}

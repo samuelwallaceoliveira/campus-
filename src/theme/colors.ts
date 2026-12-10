@@ -1,0 +1,18 @@
+export const colors = {
+  forest: '#176B45',
+  forestDark: '#104B32',
+  green: '#2F8F5B',
+  mint: '#EAF5EC',
+  mintStrong: '#D6EBDD',
+  lime: '#C9E7A5',
+  ink: '#17251D',
+  muted: '#6D7C72',
+  line: '#E4EBE6',
+  surface: '#FFFFFF',
+  background: '#F6F8F6',
+  warning: '#A96512',
+  warningBg: '#FFF4E2',
+  danger: '#B83E42',
+  dangerBg: '#FFF0F0',
+  blue: '#426B9A',
+};

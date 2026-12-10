@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "Campus Eventos",
+    "slug": "campus-eventos",
+    "scheme": "campuseventos",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "br.edu.campuseventos.app"
+    },
+    "android": {
+      "package": "br.edu.campuseventos.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#EAF5EC"
+      },
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#176B45",
+          "defaultChannel": "eventos"
+        }
+      ],
+      "expo-status-bar"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "85eb9396-de2a-463c-a797-9485d7674c96"
+      }
+    },
+    "owner": "samuel-wallace67"
+  }
+}
