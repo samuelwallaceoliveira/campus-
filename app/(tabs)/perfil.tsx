@@ -9,11 +9,17 @@ import { Button } from '@/components/Button';
 import { useAuth } from '@/context/AuthContext';
 import { auth, db } from '@/lib/firebase';
 import { cancelAllLocalEventReminders, enablePushNotifications } from '@/services/notifications';
+import { grantTestOrganizer } from '@/services/events';
 import { colors } from '@/theme/colors';
 
 export default function ProfileScreen() {
   const { user, profile, isOrganizer } = useAuth();
   const [saving, setSaving] = useState(false);
+  const [organizerLoading, setOrganizerLoading] = useState(false);
+
+const showOrganizerTest =
+  __DEV__ &&
+  process.env.EXPO_PUBLIC_USE_FIREBASE_EMULATORS === 'true';
   const preferences = profile?.notificationPreferences ?? { eventReminders: true, eventChanges: true, registrationUpdates: true };
 
   async function togglePreference(key: 'eventReminders' | 'eventChanges' | 'registrationUpdates', value: boolean) {
@@ -61,6 +67,38 @@ export default function ProfileScreen() {
     }
   }
 
+  async function activateTestOrganizer() {
+  if (!user || organizerLoading) return;
+
+  setOrganizerLoading(true);
+
+  try {
+    await grantTestOrganizer();
+
+    // Atualiza o token para receber a nova Custom Claim.
+    await auth.currentUser?.getIdToken(true);
+
+    Alert.alert(
+      'Modo organizador ativado!',
+      'Sua conta agora pode publicar eventos no ambiente de testes.',
+    );
+  } catch (error: any) {
+  console.error('Erro ao ativar organizador:', {
+    code: error?.code,
+    message: error?.message,
+    details: error?.details,
+    stack: error?.stack,
+  });
+
+  Alert.alert(
+    'Não foi possível ativar',
+    `${error?.code ?? 'Erro'}: ${error?.message ?? String(error)}`
+  );
+} finally {
+    setOrganizerLoading(false);
+  }
+}
+
   async function logout() {
     await signOut(auth);
     router.replace('/login');
@@ -104,6 +142,35 @@ export default function ProfileScreen() {
         <View style={styles.linkDivider} />
         <View style={styles.linkRow}><Ionicons name="shield-checkmark-outline" size={18} color={colors.forest} /><Text style={styles.linkText}>Seus dados são usados para gerenciar sua participação</Text></View>
       </View>
+
+      {showOrganizerTest && user && !isOrganizer ? (
+  <View style={styles.testOrganizerCard}>
+    <View style={styles.verifyTitle}>
+      <Ionicons
+        name="shield-checkmark-outline"
+        size={20}
+        color={colors.forest}
+      />
+      <Text style={styles.testOrganizerTitle}>
+        Área de desenvolvimento
+      </Text>
+    </View>
+
+    <Text style={styles.testOrganizerDescription}>
+      Ative o perfil de organizador para testar a publicação
+      de eventos no ambiente local.
+    </Text>
+
+    <Button
+      label="Ativar modo organizador (teste)"
+      onPress={activateTestOrganizer}
+      loading={organizerLoading}
+      disabled={organizerLoading}
+      style={{ marginTop: 13 }}
+    />
+  </View>
+) : null}
+
       <Button label="Sair da conta" variant="secondary" onPress={logout} style={{ marginTop: 22 }} />
       <Text style={styles.version}>Campus+ · versão 1.0.0</Text>
     </ScrollView>
@@ -146,4 +213,26 @@ const styles = StyleSheet.create({
   linkText: { color: colors.muted, fontSize: 11, flex: 1 },
   linkDivider: { height: 1, backgroundColor: colors.line },
   version: { textAlign: 'center', color: '#9AA69D', fontSize: 10, marginTop: 21 },
+
+  testOrganizerCard: {
+  marginTop: 22,
+  padding: 16,
+  borderRadius: 20,
+  backgroundColor: '#FFFFFF',
+  borderWidth: 1,
+  borderColor: colors.line,
+},
+
+testOrganizerTitle: {
+  color: colors.forest,
+  fontSize: 13,
+  fontWeight: '900',
+},
+
+testOrganizerDescription: {
+  color: colors.muted,
+  fontSize: 11,
+  lineHeight: 17,
+  marginTop: 9,
+},
 });

@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "br.edu.campuseventos.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#EAF5EC"
       },
@@ -42,6 +43,12 @@
         "projectId": "85eb9396-de2a-463c-a797-9485d7674c96"
       }
     },
-    "owner": "samuel-wallace67"
+    "owner": "samuel-wallace67",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/85eb9396-de2a-463c-a797-9485d7674c96"
+    }
   }
 }

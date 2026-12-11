@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "385899176230",
+    "project_id": "j-e-s-85e65",
+    "storage_bucket": "j-e-s-85e65.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:385899176230:android:f970adf2ef4dd48a44a1e7",
+        "android_client_info": {
+          "package_name": "br.edu.campuseventos.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCsPSsrXX_xg1N6lD1GbXqFw5DpJ5E1dCQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

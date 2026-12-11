@@ -34,10 +34,21 @@ export async function enablePushNotifications(uid: string): Promise<string | nul
   return saveExpoToken(uid);
 }
 
-export async function registerPushTokenIfPermissionGranted(uid: string): Promise<string | null> {
-  const permission = await Notifications.getPermissionsAsync();
-  if (permission.status !== 'granted' || !Device.isDevice) return null;
-  return saveExpoToken(uid);
+export async function registerPushTokenIfPermissionGranted(
+  uid: string,
+): Promise<string | null> {
+  try {
+    const permission = await Notifications.getPermissionsAsync();
+
+    if (permission.status !== 'granted' || !Device.isDevice) {
+      return null;
+    }
+
+    return await saveExpoToken(uid);
+  } catch (error) {
+    console.warn('Não foi possível registrar o Expo Push Token:', error);
+    return null;
+  }
 }
 
 async function saveExpoToken(uid: string): Promise<string | null> {

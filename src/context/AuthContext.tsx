@@ -1,6 +1,15 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+
+import { onIdTokenChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
+
 import { auth, db } from '@/lib/firebase';
 import type { UserProfile } from '@/types';
 import { registerPushTokenIfPermissionGranted } from '@/services/notifications';
@@ -27,38 +36,94 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
 
   useEffect(() => {
     let unsubscribeProfile: (() => void) | undefined;
-    const unsubscribeAuth = onAuthStateChanged(auth, async (nextUser) => {
-      unsubscribeProfile?.();
-      setUser(nextUser);
-      setProfile(null);
-      setIsOrganizer(false);
-      if (!nextUser) {
-        setLoading(false);
-        return;
-      }
+    let currentUid: string | null = null;
 
-      try {
-        const token = await nextUser.getIdTokenResult();
-        setIsOrganizer(token.claims.organizer === true);
-      } catch {
-        setIsOrganizer(false);
-      }
+    const unsubscribeAuth = onIdTokenChanged(
+      auth,
+      async (nextUser) => {
+        const uid = nextUser?.uid ?? null;
+        const accountChanged = uid !== currentUid;
 
-      unsubscribeProfile = onSnapshot(
-        doc(db, 'users', nextUser.uid),
-        (snapshot) => {
-          if (snapshot.exists()) {
-            const nextProfile = { uid: nextUser.uid, ...snapshot.data() } as UserProfile;
-            setProfile(nextProfile);
-            if (nextProfile.notificationPreferences?.eventReminders) {
-              registerPushTokenIfPermissionGranted(nextUser.uid).catch(() => undefined);
-            }
-          }
+        if (accountChanged) {
+          unsubscribeProfile?.();
+          unsubscribeProfile = undefined;
+          currentUid = uid;
+
+          setUser(nextUser);
+          setProfile(null);
+          setIsOrganizer(false);
+        }
+
+        if (!nextUser) {
+          setUser(null);
+          setProfile(null);
+          setIsOrganizer(false);
           setLoading(false);
-        },
-        () => setLoading(false),
-      );
-    });
+          return;
+        }
+
+        setUser(nextUser);
+
+        try {
+          const token = await nextUser.getIdTokenResult();
+          setIsOrganizer(token.claims.organizer === true);
+        } catch (error) {
+          console.error('Erro ao verificar organizador:', error);
+          setIsOrganizer(false);
+        }
+
+        // Só cria a assinatura quando a conta muda.
+        if (!accountChanged || unsubscribeProfile) {
+          return;
+        }
+
+        setLoading(true);
+
+        unsubscribeProfile = onSnapshot(
+          doc(db, 'users', nextUser.uid),
+          (snapshot) => {
+            if (snapshot.exists()) {
+              const nextProfile = {
+                uid: nextUser.uid,
+                ...snapshot.data(),
+              } as UserProfile;
+
+              setProfile(nextProfile);
+
+              if (nextProfile.notificationPreferences?.eventReminders) {
+                registerPushTokenIfPermissionGranted(
+                  nextUser.uid,
+                ).catch((error) => {
+                  console.error('Erro ao registrar token:', error);
+                });
+              }
+            } else {
+              console.warn(
+                'Perfil não encontrado para UID:',
+                nextUser.uid,
+              );
+              setProfile(null);
+            }
+
+            setLoading(false);
+          },
+          (error) => {
+            console.error(
+              'ERRO AO CARREGAR PERFIL DO FIRESTORE:',
+              error.code,
+              error.message,
+            );
+
+            setProfile(null);
+            setLoading(false);
+          },
+        );
+      },
+      (error) => {
+        console.error('ERRO NA AUTENTICAÇÃO:', error);
+        setLoading(false);
+      },
+    );
 
     return () => {
       unsubscribeProfile?.();
@@ -67,11 +132,20 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, profile, loading, isOrganizer }),
+    () => ({
+      user,
+      profile,
+      loading,
+      isOrganizer,
+    }),
     [user, profile, loading, isOrganizer],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

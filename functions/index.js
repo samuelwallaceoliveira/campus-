@@ -6,6 +6,7 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onDocumentWritten, onDocumentUpdated } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const logger = require('firebase-functions/logger');
+const { getAuth } = require('firebase-admin/auth');
 
 initializeApp();
 setGlobalOptions({ region: 'southamerica-east1', maxInstances: 10 });
@@ -91,6 +92,40 @@ exports.registerForEvent = onCall(async (request) => {
 
   return { ok: true };
 });
+
+
+exports.grantTestOrganizer = onCall(async (request) => {
+  // Bloqueia a execução fora do Firebase Emulator.
+  if (process.env.FUNCTIONS_EMULATOR !== 'true') {
+    throw new HttpsError(
+      'permission-denied',
+      'Função disponível somente no ambiente de testes.',
+    );
+  }
+
+  if (!request.auth) {
+    throw new HttpsError(
+      'unauthenticated',
+      'Você precisa estar autenticado.',
+    );
+  }
+
+  const uid = request.auth.uid;
+  const adminAuth = getAuth();
+
+  const user = await adminAuth.getUser(uid);
+
+  await adminAuth.setCustomUserClaims(uid, {
+    ...user.customClaims,
+    organizer: true,
+  });
+
+  return {
+    success: true,
+    message: 'Modo organizador ativado!',
+  };
+});
+
 
 exports.cancelRegistration = onCall(async (request) => {
   const uid = requireAuth(request);
@@ -294,3 +329,7 @@ exports.sendEventReminders = onSchedule({ schedule: 'every 30 minutes', timeZone
     }
   }
 });
+
+
+
+

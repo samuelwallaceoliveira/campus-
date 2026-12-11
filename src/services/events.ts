@@ -29,6 +29,24 @@ export function subscribeToEvents(
   );
 }
 
+export async function grantTestOrganizer() {
+  if (
+    !__DEV__ ||
+    process.env.EXPO_PUBLIC_USE_FIREBASE_EMULATORS !== 'true'
+  ) {
+    throw new Error('Disponível somente no ambiente de testes.');
+  }
+
+  const callable = httpsCallable<
+    Record<string, never>,
+    { success: boolean; message: string }
+  >(functions, 'grantTestOrganizer');
+
+  return callable({});
+}
+
+
+
 export async function registerForEvent(eventId: string) {
   const callable = httpsCallable<{ eventId: string }, { ok: boolean }>(functions, 'registerForEvent');
   return callable({ eventId });

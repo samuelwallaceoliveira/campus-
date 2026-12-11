@@ -1,61 +1,108 @@
+
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() {
+
+    // Verifica se o usuário está autenticado
+    function isAuthenticated() {
       return request.auth != null;
     }
-    function self(uid) {
-      return signedIn() && request.auth.uid == uid;
-    }
-    function organizer() {
-      return signedIn() && request.auth.token.organizer == true;
+
+    // Verifica se é o próprio usuário
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
     }
 
+    // Verifica autorização administrativa de organizador
+    function isOrganizer() {
+      return isAuthenticated()
+        && request.auth.token.organizer == true;
+    }
+
+    // ==============================
+    // USUÁRIOS
+    // ==============================
     match /users/{uid} {
-      allow read: if self(uid);
-      allow create: if self(uid)
-        && request.resource.data.keys().hasOnly([
-          'displayName', 'email', 'course', 'campus', 'requestedRole',
-          'emailVerified', 'notificationPreferences', 'createdAt'
-        ])
-        && request.resource.data.displayName is string
-        && request.resource.data.email is string
-        && request.resource.data.emailVerified == false
-        && request.resource.data.course is string
-        && request.resource.data.notificationPreferences is map;
-      allow update: if self(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'displayName', 'course', 'campus', 'notificationPreferences'
-        ]);
+
+      allow create: if isOwner(uid)
+        && !request.resource.data.keys()
+          .hasAny(['role', 'isAdmin', 'organizer']);
+
+      allow read: if isOwner(uid);
+
+      allow update: if isOwner(uid)
+        && !request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasAny(['role', 'isAdmin', 'organizer']);
+
       allow delete: if false;
 
+      // ==============================
+      // DISPOSITIVOS E TOKENS
+      // ==============================
       match /devices/{deviceId} {
-        allow read, create, update, delete: if self(uid);
+        allow read, create, update, delete: if isOwner(uid);
       }
+
+      // ==============================
+      // NOTIFICAÇÕES
+      // ==============================
       match /notifications/{notificationId} {
-        allow read: if self(uid);
-        allow update: if self(uid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
-          && request.resource.data.isRead is bool;
+
+        allow read: if isOwner(uid);
+
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly(['isRead']);
+
         allow create, delete: if false;
       }
+
+      // ==============================
+      // INSCRIÇÕES DO USUÁRIO
+      // ==============================
       match /registrations/{eventId} {
-        allow read: if self(uid);
-        allow write: if false;
+        allow read: if isOwner(uid);
+
+        // Inscrições são gerenciadas pelas Cloud Functions
+        allow create, update, delete: if false;
       }
     }
 
+    // ==============================
+    // EVENTOS
+    // ==============================
     match /events/{eventId} {
-      allow read: if (resource.data.status == 'published') || organizer()
-        || (signedIn() && exists(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid)));
-      allow create, update: if organizer();
-      allow delete: if false;
 
-      match /registrations/{participantUid} {
-        allow read: if self(participantUid) || organizer();
-        // Somente Cloud Functions podem alterar inscrições e controlar a lotação.
+      allow read: if resource.data.status == 'published'
+        || isOrganizer();
+
+      allow create: if isOrganizer()
+        && request.resource.data.organizerUid == request.auth.uid;
+
+      allow update: if isOrganizer()
+        && resource.data.organizerUid == request.auth.uid
+        && request.resource.data.organizerUid == request.auth.uid;
+
+      allow delete: if isOrganizer()
+        && resource.data.organizerUid == request.auth.uid;
+
+      // ==============================
+      // INSCRIÇÕES NOS EVENTOS
+      // ==============================
+      match /registrations/{uid} {
+
+        allow read: if isOwner(uid) || isOrganizer();
+
+        // Escritas feitas exclusivamente pelo backend
         allow create, update, delete: if false;
       }
+
+      // ==============================
+      // LEMBRETES
+      // ==============================
       match /reminders/{reminderId} {
         allow read, write: if false;
       }
